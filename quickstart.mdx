@@ -1,80 +1,142 @@
 ---
-title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+title: "Quickstart: run your first import in five steps"
+description: "Set up Patrimonio ImportExcelDB locally in five steps: clone, install Python dependencies, configure .env, start Uvicorn, and run your first import."
 ---
 
-## Get started in three steps
+This guide walks you through setting up Patrimonio ImportExcelDB on your local machine and running your first asset import. By the end you will have a running FastAPI server and a confirmed write to MongoDB.
 
-Get your documentation site running locally and make your first customization.
+<Steps>
+  <Step title="Clone the repository">
+    Clone the project from GitHub and enter the directory.
 
-### Step 1: Set up your local environment
+    ```bash
+    git clone https://github.com/Dari175/Patrimonio-ImportExelDB.git
+    cd Patrimonio-ImportExelDB
+    ```
+  </Step>
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+  <Step title="Create a virtual environment and install dependencies">
+    Create an isolated Python environment, then install all required packages from `requirements.txt`.
 
-### Step 2: Deploy your changes
+    ```bash
+    python -m venv .venv
+    source .venv/bin/activate          # Windows: .venv\Scripts\activate
+    pip install -r requirements.txt
+    ```
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+    The following packages are installed:
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+    | Package | Purpose |
+    |---|---|
+    | `fastapi` | HTTP framework and routing |
+    | `uvicorn` | ASGI server |
+    | `pandas` + `openpyxl` | Excel file parsing |
+    | `pymongo` | MongoDB driver |
+    | `python-dotenv` | Environment variable loading |
+    | `certifi` | TLS certificate bundle |
+    | `python-multipart` | Multipart file upload support |
+  </Step>
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+  <Step title="Create the .env file">
+    Create a `.env` file in the project root with your MongoDB connection string and database name. The service loads these variables automatically on startup.
 
-### Step 3: Go live
+    ```bash .env
+    MONGO_URI=mongodb+srv://<user>:<password>@<cluster>.mongodb.net/?retryWrites=true&w=majority
+    DB_NAME=patrimonio
+    ```
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+    See [Configuration](/configuration) for full details on these variables and TLS behaviour.
+  </Step>
+
+  <Step title="Start the development server">
+    Launch the service with Uvicorn. The `--reload` flag restarts the server automatically when you change source files.
+
+    ```bash
+    uvicorn app.main:app --reload
+    ```
+
+    When the server is ready you will see output similar to:
+
+    ```
+    INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+    INFO:     Started reloader process
+    INFO:     Started server process
+    INFO:     Waiting for application startup.
+    INFO:     Application startup complete.
+    ```
+
+    <Note>
+      The `uploads/` directory is created automatically on startup if it does not already exist. Uploaded files are saved there temporarily before being parsed.
+    </Note>
+  </Step>
+
+  <Step title="Make your first import request">
+    You can import a workbook using either the auto-detect endpoint or a category-specific endpoint.
+
+    **Auto-detect import**
+
+    POST your `.xlsx` file to `/importar/auto`. The service inspects the workbook's sheet names and routes to the correct importer automatically.
+
+    ```bash
+    curl -X POST http://localhost:8000/importar/auto \
+      -F "file=@ruta/al/archivo.xlsx"
+    ```
+
+    For a workbook containing the standard general-asset sheets, the response lists the number of documents inserted for each category:
+
+    ```json
+    {
+      "tipo": "generales",
+      "catalogo": {"insertados": 42},
+      "balistico": {"insertados": 15},
+      "inmuebles": {"insertados": 8},
+      "muebles": {"insertados": 130},
+      "computo": {"insertados": 67},
+      "vehicular": {"insertados": 23}
+    }
+    ```
+
+    For a workbook with a `BIENES MENORES` sheet the response is:
+
+    ```json
+    {
+      "tipo": "control",
+      "control": {"insertados": 95}
+    }
+    ```
+
+    **Single-category import**
+
+    If you want to import only one category, POST directly to its endpoint. For example, to import the catálogo sheet:
+
+    ```bash
+    curl -X POST http://localhost:8000/importar/catalogo \
+      -F "file=@ruta/al/archivo.xlsx"
+    ```
+
+    Expected response:
+
+    ```json
+    {"insertados": 42}
+    ```
+
+    The same pattern applies to all other category endpoints: `/importar/balistico`, `/importar/inmuebles`, `/importar/muebles`, `/importar/computo`, `/importar/vehicular`, and `/importar/control`.
+  </Step>
+</Steps>
 
 ## Next steps
 
-Now that you have your docs running, explore these key features:
-
 <CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
+  <Card title="Configuration" icon="gear" href="/configuration">
+    Review all environment variables and TLS options.
+  </Card>
+  <Card title="Excel format guide" icon="file-excel" href="/guides/excel-format">
+    Learn the required sheet names and column layout for each category.
+  </Card>
+  <Card title="Auto-import guide" icon="wand-magic-sparkles" href="/guides/auto-import">
+    Understand how the auto-detect endpoint selects the right importer.
+  </Card>
+  <Card title="API reference" icon="code" href="/api/overview">
+    See the full endpoint list with all parameters and response schemas.
+  </Card>
 </CardGroup>
-
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>

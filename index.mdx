@@ -1,97 +1,67 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "Patrimonio ImportExcelDB: Asset Data Import Service"
+description: "FastAPI microservice for importing patrimonial asset data from Excel files into MongoDB for the Ayuntamiento's asset management system."
 ---
 
-## Setting up
+Patrimonio ImportExcelDB is a FastAPI-based REST microservice that reads Excel workbooks produced by the Ayuntamiento's patrimony office and loads each asset category into its own MongoDB collection. Upload a file, and the service parses, validates, and stores every row — replacing any previously imported data for that category.
 
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Run the service locally and make your first import in minutes
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Configuration" icon="gear" href="/configuration">
+    Set environment variables to connect to your MongoDB instance
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="Excel Format Guide" icon="file-excel" href="/guides/excel-format">
+    Learn the expected sheet layout for each asset category
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="API Reference" icon="code" href="/api/overview">
+    Explore all endpoints, parameters, and response shapes
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## How it works
 
-Everything you need to create world-class documentation.
+The service exposes a small set of HTTP endpoints under the `/importar` prefix. Each endpoint accepts a multipart file upload (`.xlsx`), reads the relevant worksheet, and replaces the corresponding MongoDB collection.
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
+<Steps>
+  <Step title="Prepare your Excel file">
+    Structure your workbook according to the expected sheet names and column layout for each asset category. See the [Excel Format Guide](/guides/excel-format) for details.
+  </Step>
+  <Step title="Start the service">
+    Install dependencies and launch Uvicorn with your MongoDB connection string configured via environment variables.
+  </Step>
+  <Step title="Upload your file">
+    `POST` the Excel file to the appropriate endpoint — or use `/importar/auto` to let the service detect the file type automatically.
+  </Step>
+  <Step title="Verify the import">
+    The response returns `{"insertados": N}` for each category, confirming how many documents were written to MongoDB.
+  </Step>
+</Steps>
 
-## Need inspiration?
+## Supported asset categories
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+<CardGroup cols={2}>
+  <Card title="Catalogo" icon="list" href="/api/asset-types">
+    Account sub-codes and expenditure classifier entries
+  </Card>
+  <Card title="Equipo Balistico" icon="shield" href="/api/asset-types">
+    Ballistic and security equipment inventory
+  </Card>
+  <Card title="Inmuebles" icon="building" href="/api/asset-types">
+    Real estate and property records
+  </Card>
+  <Card title="Muebles" icon="chair" href="/api/asset-types">
+    Furniture and movable asset records
+  </Card>
+  <Card title="Computo" icon="laptop" href="/api/asset-types">
+    Computing equipment inventory
+  </Card>
+  <Card title="Parque Vehicular" icon="car" href="/api/asset-types">
+    Vehicle fleet registry
+  </Card>
+</CardGroup>
+
+<Note>
+  The `/importar/auto` endpoint inspects the uploaded workbook's sheet names and automatically routes to either the general assets importer or the control assets (bienes de control) importer — no manual selection required.
+</Note>

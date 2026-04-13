@@ -1,0 +1,86 @@
+---
+title: "Configuration: environment variables and storage"
+description: "Set the two required environment variables to connect the service to MongoDB and understand how uploaded files are stored temporarily."
+---
+
+Patrimonio ImportExcelDB is configured entirely through environment variables loaded from a `.env` file in the project root. There are two required variables: the MongoDB connection string and the target database name. No other configuration is needed to run the service.
+
+## Environment variables
+
+Create a `.env` file in the project root before starting the server. The service reads this file on startup using `python-dotenv`.
+
+```bash .env
+MONGO_URI=mongodb+srv://<user>:<password>@<cluster>.mongodb.net/?retryWrites=true&w=majority
+DB_NAME=patrimonio
+```
+
+<Warning>
+  Do not commit your `.env` file to version control. Add it to `.gitignore` to prevent accidental exposure of your MongoDB credentials.
+</Warning>
+
+### Variable reference
+
+<ParamField path="MONGO_URI" type="string" required>
+  Full MongoDB connection URI. Accepts any URI supported by the pymongo driver, including Atlas (`mongodb+srv://`) and self-hosted (`mongodb://`) URIs. The service always connects with `tls=True` regardless of what the URI specifies — see the TLS note below.
+</ParamField>
+
+<ParamField path="DB_NAME" type="string" required>
+  Name of the MongoDB database where all asset collections are created. Each asset category is stored in its own collection inside this database. The database is created automatically by MongoDB if it does not yet exist.
+</ParamField>
+
+## TLS connection
+
+The service always connects to MongoDB over TLS. This behaviour is hard-coded in `app/db.py` and cannot be disabled via environment variables.
+
+```python app/db.py
+client = MongoClient(
+    os.getenv("MONGO_URI"),
+    tls=True,
+    tlsCAFile=certifi.where()
+)
+```
+
+The `certifi` package provides the CA certificate bundle used to verify the server's TLS certificate. You do not need to install or configure certificates manually — `certifi` is included in `requirements.txt` and is used automatically.
+
+<Note>
+  If you are connecting to a self-hosted MongoDB instance with a self-signed certificate, you will need to modify `app/db.py` to pass `tlsAllowInvalidCertificates=True` or provide a custom CA file via `tlsCAFile`. This is not recommended for production environments.
+</Note>
+
+## File upload storage
+
+Uploaded `.xlsx` files are saved to a local directory before being parsed. The upload path is defined in `app/routes/importador_routes.py`:
+
+```python
+UPLOAD_FOLDER = "uploads"
+os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+```
+
+<Info>
+  The `uploads/` directory is created automatically when the service starts. You do not need to create it manually.
+</Info>
+
+Files are written to `uploads/<original_filename>` and are not deleted after the import completes. If you upload a file with the same name more than once, the previous file is overwritten.
+
+<Warning>
+  The `uploads/` directory accumulates files over time. In production, consider adding a cleanup routine or mounting an ephemeral filesystem for this directory to avoid unbounded disk usage.
+</Warning>
+
+## Example .env for local development
+
+The following example uses placeholder values. Replace each value with your actual credentials before starting the server.
+
+```bash .env
+# MongoDB connection string (Atlas example)
+MONGO_URI=mongodb+srv://admin:s3cr3tpassword@cluster0.example.mongodb.net/?retryWrites=true&w=majority
+
+# Target database name
+DB_NAME=patrimonio_dev
+```
+
+After creating the file, start the server:
+
+```bash
+uvicorn app.main:app --reload
+```
+
+The service will connect to MongoDB on first request. If `MONGO_URI` or `DB_NAME` is missing or incorrect, pymongo will raise a connection error at that point.

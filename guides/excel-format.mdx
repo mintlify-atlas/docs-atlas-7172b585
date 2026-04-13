@@ -1,0 +1,78 @@
+---
+title: "Excel file format requirements for each asset type"
+description: "Sheet positions, header row offsets, and column ranges required for each asset category, plus data cleaning rules applied during every import."
+---
+
+Each asset category reads from a specific sheet position (or sheet name) within the uploaded `.xlsx` workbook, and expects data to start at a particular row. Preparing your file correctly before uploading prevents parse errors and ensures all records are imported cleanly.
+
+<Warning>
+  Every import **drops the entire collection** before inserting new records. There is no incremental update or merge — the previous data for that category is permanently lost the moment you upload a new file. Always import the full, authoritative dataset.
+</Warning>
+
+## Sheet and column reference
+
+The table below summarises the exact parameters the service passes to `pandas.read_excel` for each category.
+
+| Category | Sheet | Header row | Columns read |
+|---|---|---|---|
+| Catalogo | Index 0 (first sheet) | Row 5 (`header=4`) | C:F |
+| Equipo Balistico | Index 1 (second sheet) | Row 5 (`header=4`) | C:I |
+| Inmuebles | Index 2 (third sheet) | Row 5 (`header=4`) | A:M |
+| Muebles | Index 3 (fourth sheet) | Row 2 (`header=1`) | B:O |
+| Computo | Index 4 (fifth sheet) | Row 1 (`header=0`) | All columns |
+| Parque Vehicular | Index 5 (sixth sheet) | Row 3 (`header=2`) | All columns |
+| Bienes de Control | Named: `BIENES MENORES` | Row 1 (`header=0`) | All columns |
+
+The `header` value is zero-indexed: `header=4` means the fifth row of the sheet becomes the column headers, and data begins on the sixth row.
+
+## Per-category notes
+
+### Catalogo
+
+The importer reads columns C through F from the first sheet with headers on row 5. The four columns map to a nested document structure — not a flat row — so the column order in the workbook matters:
+
+| Excel column | Field |
+|---|---|
+| C | `SUBCUENTAS ARMONIZADAS … / clave` |
+| D | `SUBCUENTAS ARMONIZADAS … / descripcion` |
+| E | `CLASIFICADOR POR OBJETO DE GASTO / codigo` |
+| F | `CLASIFICADOR POR OBJETO DE GASTO / descripcion` |
+
+### Equipo Balistico
+
+Reads columns C through I from the second sheet. All seven columns are imported as a flat document using the header row labels as field names.
+
+### Inmuebles
+
+Reads columns A through M from the third sheet. In addition to dropping fully blank rows, the importer also drops any column where every value is blank — so sparse columns at the edges of the declared range are removed automatically.
+
+### Muebles
+
+Reads columns B through O from the fourth sheet. The header row is row 2 (`header=1`). Column names are stripped of leading and trailing whitespace before use as field names, so extra spaces in the header row do not cause duplicate fields.
+
+### Computo
+
+Reads all columns from the fifth sheet with the very first row as the header (`header=0`). Empty rows and fully-blank columns are removed before import.
+
+### Parque Vehicular
+
+Reads all columns from the sixth sheet. The header row is row 3 (`header=2`), meaning the first two rows are skipped. Empty rows and fully-blank columns are dropped.
+
+### Bienes de Control
+
+This category is identified by sheet name rather than position. The workbook must contain a sheet named exactly **`BIENES MENORES`** (all caps). The presence of this sheet name is also the signal that the `/importar/auto` endpoint uses to route the file to the control importer instead of the general importers.
+
+<Note>
+  The sheet name `BIENES MENORES` must match exactly — including capitalisation and the space between words. If the sheet is named differently, `/importar/auto` will treat the file as a general assets workbook and attempt to run all six general importers against it.
+</Note>
+
+## Data cleaning applied to every import
+
+Regardless of category, the service applies the same cleaning steps after reading the sheet:
+
+- **Blank rows dropped** — any row where every column is `NaN` is removed with `dropna(how="all")`.
+- **Blank columns dropped** (where applicable) — columns where every value is `NaN` are also removed.
+- **String whitespace stripped** — for any column whose dtype is `object`, leading and trailing whitespace is stripped from every value.
+- **NaN → None** — remaining `NaN` values are replaced with `None`, which MongoDB stores as `null`.
+
+For Bienes de Control specifically, every cell value — including numbers and dates — is cast to `str` and stripped. This means all fields in `bienes_control` documents are strings, not typed values.

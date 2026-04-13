@@ -1,0 +1,80 @@
+---
+title: "Patrimonio ImportExcelDB: service overview and concepts"
+description: "Overview of the FastAPI import service: supported asset categories, two import modes, and the pandas-to-MongoDB data pipeline used by the Ayuntamiento."
+---
+
+Patrimonio ImportExcelDB is a FastAPI microservice that reads `.xlsx` workbooks produced by the Ayuntamiento's patrimony office and loads each asset category into a dedicated MongoDB collection. Upload a file to the appropriate endpoint, and the service parses every row with pandas, validates the structure, and stores the result — replacing any previously imported data for that category.
+
+## What the service does
+
+The service accepts Excel workbook uploads over HTTP and stores the parsed records in MongoDB. Each asset category maps to its own collection so that imports remain isolated and repeatable. The two import modes let you either target a specific category with a dedicated endpoint or let the service detect the file type automatically.
+
+**Manual import** — POST your workbook to the category-specific endpoint (for example, `/importar/catalogo` or `/importar/vehicular`). The service reads the relevant sheet and replaces that collection.
+
+**Auto-detect import** — POST to `/importar/auto` and the service inspects the workbook's sheet names. If it finds a `BIENES MENORES` sheet it routes to the control importer; otherwise it runs all six general-asset importers in sequence and returns a combined result.
+
+## Supported asset categories
+
+The service covers seven asset categories, each mapped to a dedicated endpoint and MongoDB collection.
+
+<CardGroup cols={2}>
+  <Card title="Catalogo" icon="list" href="/api/asset-types">
+    Account sub-codes and expenditure classifier entries.
+  </Card>
+  <Card title="Equipo balistico" icon="shield" href="/api/asset-types">
+    Ballistic and security equipment inventory.
+  </Card>
+  <Card title="Inmuebles" icon="building" href="/api/asset-types">
+    Real estate and property records.
+  </Card>
+  <Card title="Muebles" icon="chair" href="/api/asset-types">
+    Furniture and movable asset records.
+  </Card>
+  <Card title="Computo" icon="laptop" href="/api/asset-types">
+    Computing equipment inventory.
+  </Card>
+  <Card title="Parque vehicular" icon="car" href="/api/asset-types">
+    Vehicle fleet registry.
+  </Card>
+</CardGroup>
+
+<Note>
+  The `/importar/control` endpoint handles bienes de control (assets tracked in the `BIENES MENORES` sheet). `/importar/auto` detects this sheet automatically, so you do not need to know the file type in advance.
+</Note>
+
+## Architecture
+
+The service is built on three core libraries:
+
+- **FastAPI** handles HTTP routing, multipart file uploads, and response serialisation.
+- **pandas + openpyxl** read and normalise the Excel workbooks before insertion.
+- **pymongo** writes the parsed records to MongoDB Atlas (or any compatible instance) over a TLS connection managed by certifi.
+
+```
+Client
+  │
+  │  POST /importar/<category>  (multipart/form-data, .xlsx)
+  ▼
+FastAPI (uvicorn)
+  │
+  ├── saves file to uploads/
+  ├── pandas reads the target sheet
+  └── pymongo replaces the collection in MongoDB
+```
+
+## Explore the docs
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Run the service locally and make your first import in minutes.
+  </Card>
+  <Card title="Configuration" icon="gear" href="/configuration">
+    Set the required environment variables to connect to MongoDB.
+  </Card>
+  <Card title="Guides" icon="book-open" href="/guides/excel-format">
+    Learn the expected sheet layout and column structure for each category.
+  </Card>
+  <Card title="API reference" icon="code" href="/api/overview">
+    Explore all endpoints, request parameters, and response shapes.
+  </Card>
+</CardGroup>

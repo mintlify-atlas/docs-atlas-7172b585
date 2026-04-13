@@ -1,0 +1,98 @@
+---
+title: "MongoDB collections and document structure per asset type"
+description: "Reference for every MongoDB collection the service writes, including document structure, field types, and the destructive replace behaviour."
+---
+
+The service writes to seven MongoDB collections — one per asset category. Each collection is owned exclusively by its importer: no shared collections, no cross-collection references. The document structure is derived directly from the Excel column headers, with one exception: the Catalogo importer constructs a nested object instead of a flat row.
+
+<Warning>
+  Before inserting any documents, every importer calls `collection.drop()`. This permanently removes all existing documents for that category. There is no incremental update, upsert, or merge — you must always upload the complete dataset for each import.
+</Warning>
+
+## Collection reference
+
+### `bienes_generales_catalogo`
+
+This collection uses a nested document structure rather than flat fields. Each document groups the four source columns into two named objects:
+
+```json
+{
+  "SUBCUENTAS ARMONIZADAS PARA DAR CUMPLIMIENTO CON LA LEY DE CONTABILIDAD": {
+    "clave": "1.2.3",
+    "descripcion": "Equipo de transporte"
+  },
+  "CLASIFICADOR POR OBJETO DE GASTO": {
+    "codigo": "5411",
+    "descripcion": "Vehículos y equipo de transporte"
+  }
+}
+```
+
+The field names for the two top-level keys are fixed strings defined in the importer — they do not come from the Excel header row. The values come from columns C, D, E, and F respectively.
+
+---
+
+### `bienes_generales_equipo_balistico`
+
+Flat document. Field names are taken directly from the header row (row 5, columns C:I) of the second sheet. Each row in the sheet becomes one document.
+
+---
+
+### `bienes_generales_inmuebles`
+
+Flat document. Field names come from the header row (row 5, columns A:M) of the third sheet. Columns where every value is blank are dropped before import, so the actual set of fields may be narrower than A:M if the workbook has trailing empty columns.
+
+---
+
+### `bienes_generales_muebles`
+
+Flat document. Field names come from the header row (row 2, columns B:O) of the fourth sheet. Column header values are stripped of whitespace before being used as field names, so extra spaces in the header row do not produce duplicate or mismatched keys.
+
+---
+
+### `bienes_generales_computo`
+
+Flat document. Field names come from the first row (header=0) of the fifth sheet. All columns present in the sheet are imported; there is no column restriction.
+
+---
+
+### `bienes_generales_parque_vehicular`
+
+Flat document. Field names come from the third row (header=2) of the sixth sheet. All columns present in the sheet are imported.
+
+---
+
+### `bienes_control`
+
+Flat document. Field names come from the first row (header=0) of the `BIENES MENORES` sheet.
+
+This collection differs from all others in one important way: **every field value is cast to `str` before storage**, regardless of the original cell type. Numbers, dates, booleans, and empty cells are all stored as strings. Empty cells become the string `""` rather than `null`.
+
+```json
+{
+  "NO. INVENTARIO": "00123",
+  "DESCRIPCION": "Silla de oficina",
+  "CANTIDAD": "4",
+  "VALOR UNITARIO": "850.0",
+  "FECHA": "2023-01-15 00:00:00"
+}
+```
+
+---
+
+## Common behaviours across all collections
+
+The table below summarises the data cleaning rules that apply to every importer.
+
+| Behaviour | Detail |
+|---|---|
+| Blank rows removed | Rows where every column is `NaN` are dropped with `dropna(how="all")` |
+| Blank columns removed | Columns where every value is `NaN` are dropped (most importers) |
+| String whitespace stripped | For `object`-dtype columns, `.str.strip()` is applied to every value |
+| NaN → `null` | Remaining `NaN` values become `None`, stored as `null` in MongoDB |
+| All values → string (bienes_control only) | `str(value).strip()` is applied to every cell; empty cells become `""` |
+| Destructive replace | `collection.drop()` is called before `insert_many()` on every run |
+
+<Note>
+  MongoDB adds an `_id` field to every inserted document automatically. The importers do not set `_id` explicitly, so MongoDB generates an `ObjectId` for each document.
+</Note>

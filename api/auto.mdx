@@ -1,0 +1,168 @@
+---
+title: "POST /importar/auto — Intelligent auto-detect import"
+description: "POST /importar/auto detects workbook type by sheet name and routes to the correct importer. Covers request, both response shapes, and curl/Python code examples."
+---
+
+The `/importar/auto` endpoint removes the need to know in advance which import route to call. You upload an Excel workbook, and the service inspects its sheet names to determine the file type. If the workbook contains a sheet named `BIENES MENORES`, it is treated as a control assets file and routed to the control importer. Otherwise, it is treated as a general assets file and all six general-category importers run in sequence.
+
+## Endpoint
+
+```
+POST /importar/auto
+```
+
+**Content-Type:** `multipart/form-data`
+
+## Request parameters
+
+<ParamField body="file" type="UploadFile" required>
+  The Excel workbook (`.xlsx`) to import. The service reads the sheet names from this file to determine which importer to run.
+</ParamField>
+
+## Detection logic
+
+<Steps>
+  <Step title="Read sheet names">
+    The service opens the uploaded workbook with `pandas.ExcelFile` and retrieves the list of all sheet names.
+  </Step>
+  <Step title="Check for control sheet">
+    If the string `"BIENES MENORES"` appears anywhere in the sheet name list, the workbook is classified as a control file.
+  </Step>
+  <Step title="Route to the correct importer">
+    Control files are passed to the control importer only. All other workbooks are passed to all six general-category importers (`catalogo`, `balistico`, `inmuebles`, `muebles`, `computo`, `vehicular`) in order.
+  </Step>
+</Steps>
+
+<Warning>
+  This endpoint drops and recreates every affected MongoDB collection before inserting new records. Running it twice with the same file replaces all previously imported data — it does not append to existing documents.
+</Warning>
+
+## Responses
+
+The response shape depends on the detected file type.
+
+### Control file
+
+Returned when the workbook contains a `BIENES MENORES` sheet.
+
+```json
+{
+  "tipo": "control",
+  "control": {
+    "insertados": 128
+  }
+}
+```
+
+### General file
+
+Returned when no `BIENES MENORES` sheet is found.
+
+```json
+{
+  "tipo": "generales",
+  "catalogo": {"insertados": 42},
+  "balistico": {"insertados": 15},
+  "inmuebles": {"insertados": 8},
+  "muebles": {"insertados": 201},
+  "computo": {"insertados": 67},
+  "vehicular": {"insertados": 23}
+}
+```
+
+## Response fields
+
+<ResponseField name="tipo" type="string" required>
+  Detected file type. Either `"control"` or `"generales"`.
+</ResponseField>
+
+<ResponseField name="control" type="object">
+  Present only when `tipo` is `"control"`. Contains the result of the control importer.
+  <Expandable title="properties">
+    <ResponseField name="insertados" type="integer" required>
+      Number of documents inserted into the `bienes_control` collection.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="catalogo" type="object">
+  Present only when `tipo` is `"generales"`. Contains the result of the catalog importer.
+  <Expandable title="properties">
+    <ResponseField name="insertados" type="integer" required>
+      Number of documents inserted into the `bienes_generales_catalogo` collection.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="balistico" type="object">
+  Present only when `tipo` is `"generales"`. Contains the result of the ballistic equipment importer.
+  <Expandable title="properties">
+    <ResponseField name="insertados" type="integer" required>
+      Number of documents inserted into the `bienes_generales_equipo_balistico` collection.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="inmuebles" type="object">
+  Present only when `tipo` is `"generales"`. Contains the result of the real estate importer.
+  <Expandable title="properties">
+    <ResponseField name="insertados" type="integer" required>
+      Number of documents inserted into the `bienes_generales_inmuebles` collection.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="muebles" type="object">
+  Present only when `tipo` is `"generales"`. Contains the result of the furniture importer.
+  <Expandable title="properties">
+    <ResponseField name="insertados" type="integer" required>
+      Number of documents inserted into the `bienes_generales_muebles` collection.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="computo" type="object">
+  Present only when `tipo` is `"generales"`. Contains the result of the computing equipment importer.
+  <Expandable title="properties">
+    <ResponseField name="insertados" type="integer" required>
+      Number of documents inserted into the `bienes_generales_computo` collection.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="vehicular" type="object">
+  Present only when `tipo` is `"generales"`. Contains the result of the vehicle fleet importer.
+  <Expandable title="properties">
+    <ResponseField name="insertados" type="integer" required>
+      Number of documents inserted into the `bienes_generales_parque_vehicular` collection.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+## Code examples
+
+<CodeGroup>
+
+```bash cURL
+curl -X POST http://localhost:8000/importar/auto \
+  -F "file=@/path/to/inventario.xlsx"
+```
+
+```python Python (requests)
+import requests
+
+with open("inventario.xlsx", "rb") as f:
+    response = requests.post(
+        "http://localhost:8000/importar/auto",
+        files={
+            "file": (
+                "inventario.xlsx",
+                f,
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            )
+        }
+    )
+print(response.json())
+```
+
+</CodeGroup>

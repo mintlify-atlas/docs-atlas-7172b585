@@ -1,0 +1,65 @@
+{
+  "projectType": "api-service",
+  "projectName": "Patrimonio ImportExcelDB",
+  "projectDescription": "A FastAPI microservice that imports patrimonial asset data from Excel files into a MongoDB database for the Ayuntamiento's asset management system.",
+  "theme": "luma",
+  "primaryColor": "#1E6FBF",
+  "lightColor": "#EAF2FB",
+  "darkColor": "#0D3A6B",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "configuration"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/excel-format",
+              "guides/auto-import",
+              "guides/data-model"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Endpoints",
+            "pages": [
+              "api/overview",
+              "api/auto",
+              "api/asset-types"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Automatic Excel sheet detection and intelligent routing to the correct importer",
+    "Support for 6 asset categories: catalog, ballistic equipment, real estate, furniture, computing, and vehicles",
+    "Separate importer for minor control assets (bienes de control)",
+    "FastAPI-based REST API with multipart file upload support",
+    "MongoDB integration with collection-level replace-on-import strategy",
+    "Environment-variable-driven configuration with TLS-secured MongoDB connections"
+  ],
+  "publicApiSurface": [
+    "POST /importar/auto — intelligent auto-detect and import from any supported Excel file",
+    "POST /importar/catalogo — import catalog (bienes_generales_catalogo)",
+    "POST /importar/balistico — import ballistic equipment (bienes_generales_equipo_balistico)",
+    "POST /importar/inmuebles — import real estate (bienes_generales_inmuebles)",
+    "POST /importar/muebles — import furniture (bienes_generales_muebles)",
+    "POST /importar/computo — import computing equipment (bienes_generales_computo)",
+    "POST /importar/vehicular — import vehicle fleet (bienes_generales_parque_vehicular)",
+    "POST /importar/control — import minor control assets (bienes_control)"
+  ]
+}

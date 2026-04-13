@@ -1,0 +1,71 @@
+---
+title: "Patrimonio API overview: all /importar endpoints"
+description: "All eight POST endpoints under /importar, shared multipart request format, JSON response shape, auth posture, and links to interactive Swagger and ReDoc UIs."
+---
+
+Patrimonio ImportExcelDB exposes eight `POST` endpoints under the `/importar` prefix. Every endpoint accepts a single Excel workbook via multipart form upload and writes the parsed records into the corresponding MongoDB collection. No authentication is required — the service is designed to run inside a trusted network.
+
+The default base URL when running locally with Uvicorn is `http://localhost:8000`.
+
+## Endpoints
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `POST` | `/importar/auto` | Auto-detect file type and import all applicable categories |
+| `POST` | `/importar/catalogo` | Import catalog entries (account sub-codes and expenditure classifier) |
+| `POST` | `/importar/balistico` | Import ballistic and security equipment inventory |
+| `POST` | `/importar/inmuebles` | Import real estate and property records |
+| `POST` | `/importar/muebles` | Import furniture and movable asset records |
+| `POST` | `/importar/computo` | Import computing equipment inventory |
+| `POST` | `/importar/vehicular` | Import vehicle fleet records |
+| `POST` | `/importar/control` | Import control assets (bienes de control) |
+
+## Request format
+
+All endpoints share the same request contract.
+
+- **Content-Type:** `multipart/form-data`
+- **Field name:** `file`
+- **Accepted file type:** `.xlsx` (Excel Open XML workbook)
+
+```bash
+curl -X POST http://localhost:8000/importar/catalogo \
+  -F "file=@/path/to/inventario.xlsx"
+```
+
+## Response format
+
+Single-category endpoints return a JSON object with one field indicating how many documents were inserted into MongoDB.
+
+```json
+{
+  "insertados": 42
+}
+```
+
+The `/importar/auto` endpoint returns a richer response that includes the detected file type and per-category counts. See the [Auto Import](/api/auto) page for the full response shape.
+
+<Note>
+  Each endpoint drops its entire MongoDB collection before inserting new records. Calling an endpoint a second time with the same file replaces all previously imported data for that category — it does not append.
+</Note>
+
+## Authentication
+
+No authentication is implemented. All endpoints are publicly accessible to any client that can reach the service. Restrict access at the network or reverse-proxy level if the service is exposed outside a trusted environment.
+
+## Interactive documentation
+
+FastAPI generates interactive API documentation automatically from the endpoint definitions.
+
+<Tip>
+  FastAPI's automatic `/docs` endpoint lets you test all endpoints interactively without writing any code. Open `http://localhost:8000/docs` in your browser to access the Swagger UI, or `http://localhost:8000/redoc` for the ReDoc interface.
+</Tip>
+
+<CardGroup cols={2}>
+  <Card title="Swagger UI" icon="flask" href="http://localhost:8000/docs">
+    Interactive playground at `/docs` — upload files and inspect responses directly in the browser.
+  </Card>
+  <Card title="ReDoc" icon="book-open" href="http://localhost:8000/redoc">
+    Readable reference at `/redoc` — clean, two-panel layout of all endpoint schemas.
+  </Card>
+</CardGroup>

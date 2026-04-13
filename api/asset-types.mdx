@@ -1,0 +1,294 @@
+---
+title: "Per-category import endpoints: catalogo to vehicular"
+description: "Reference for the seven single-category import endpoints: catalogo, balistico, inmuebles, muebles, computo, vehicular, and control."
+---
+
+Each endpoint in this page imports one specific asset category from an uploaded Excel workbook. All seven endpoints accept a multipart form upload with field name `file` and return `{"insertados": N}` indicating how many documents were inserted into MongoDB.
+
+<Note>
+  Each endpoint replaces its entire MongoDB collection before inserting new records. Use `/importar/auto` if you need to update multiple categories from a single workbook in one request.
+</Note>
+
+<AccordionGroup>
+
+  <Accordion title="POST /importar/catalogo — Catalog entries">
+
+    Imports account sub-code and expenditure classifier entries from the first sheet of the workbook.
+
+    **MongoDB collection:** `bienes_generales_catalogo`
+
+    | Detail | Value |
+    |--------|-------|
+    | Sheet | Index 0 (first sheet) |
+    | Columns | C:F |
+    | Header row | 5 |
+    | Collection | `bienes_generales_catalogo` |
+
+    Each row is stored as a document with two nested objects: one for the harmonized account sub-code (columns C–D) and one for the expenditure classifier code (columns E–F).
+
+    **Request parameter**
+
+    <ParamField body="file" type="UploadFile" required>
+      Excel workbook (`.xlsx`) with the catalog sheet at index 0.
+    </ParamField>
+
+    **Response fields**
+
+    <ResponseField name="insertados" type="integer" required>
+      Number of catalog documents inserted into `bienes_generales_catalogo`.
+    </ResponseField>
+
+    **Example**
+
+    ```bash
+    curl -X POST http://localhost:8000/importar/catalogo \
+      -F "file=@archivo.xlsx"
+    ```
+
+    ```json
+    {"insertados": 42}
+    ```
+
+  </Accordion>
+
+  <Accordion title="POST /importar/balistico — Ballistic equipment">
+
+    Imports the ballistic and security equipment inventory from sheet index 1.
+
+    **MongoDB collection:** `bienes_generales_equipo_balistico`
+
+    | Detail | Value |
+    |--------|-------|
+    | Sheet | Index 1 |
+    | Columns | C:I |
+    | Header row | 5 |
+    | Collection | `bienes_generales_equipo_balistico` |
+
+    Each row is inserted as a flat document. Column names are taken directly from the header row after stripping leading and trailing whitespace.
+
+    **Request parameter**
+
+    <ParamField body="file" type="UploadFile" required>
+      Excel workbook (`.xlsx`) with the ballistic equipment sheet at index 1.
+    </ParamField>
+
+    **Response fields**
+
+    <ResponseField name="insertados" type="integer" required>
+      Number of equipment documents inserted into `bienes_generales_equipo_balistico`.
+    </ResponseField>
+
+    **Example**
+
+    ```bash
+    curl -X POST http://localhost:8000/importar/balistico \
+      -F "file=@archivo.xlsx"
+    ```
+
+    ```json
+    {"insertados": 15}
+    ```
+
+  </Accordion>
+
+  <Accordion title="POST /importar/inmuebles — Real estate records">
+
+    Imports real estate and property records from sheet index 2.
+
+    **MongoDB collection:** `bienes_generales_inmuebles`
+
+    | Detail | Value |
+    |--------|-------|
+    | Sheet | Index 2 |
+    | Columns | A:M |
+    | Header row | 5 |
+    | Collection | `bienes_generales_inmuebles` |
+
+    Rows and columns that are entirely empty are dropped before insertion. Each remaining row becomes a flat document keyed by the header row column names.
+
+    **Request parameter**
+
+    <ParamField body="file" type="UploadFile" required>
+      Excel workbook (`.xlsx`) with the real estate sheet at index 2.
+    </ParamField>
+
+    **Response fields**
+
+    <ResponseField name="insertados" type="integer" required>
+      Number of property documents inserted into `bienes_generales_inmuebles`.
+    </ResponseField>
+
+    **Example**
+
+    ```bash
+    curl -X POST http://localhost:8000/importar/inmuebles \
+      -F "file=@archivo.xlsx"
+    ```
+
+    ```json
+    {"insertados": 8}
+    ```
+
+  </Accordion>
+
+  <Accordion title="POST /importar/muebles — Furniture records">
+
+    Imports furniture and movable asset records from sheet index 3.
+
+    **MongoDB collection:** `bienes_generales_muebles`
+
+    | Detail | Value |
+    |--------|-------|
+    | Sheet | Index 3 |
+    | Columns | B:O |
+    | Header row | 2 |
+    | Collection | `bienes_generales_muebles` |
+
+    Column names are stripped of surrounding whitespace. Rows and columns that are entirely empty are dropped before insertion.
+
+    **Request parameter**
+
+    <ParamField body="file" type="UploadFile" required>
+      Excel workbook (`.xlsx`) with the furniture sheet at index 3.
+    </ParamField>
+
+    **Response fields**
+
+    <ResponseField name="insertados" type="integer" required>
+      Number of furniture documents inserted into `bienes_generales_muebles`.
+    </ResponseField>
+
+    **Example**
+
+    ```bash
+    curl -X POST http://localhost:8000/importar/muebles \
+      -F "file=@archivo.xlsx"
+    ```
+
+    ```json
+    {"insertados": 201}
+    ```
+
+  </Accordion>
+
+  <Accordion title="POST /importar/computo — Computing equipment">
+
+    Imports computing and IT equipment records from sheet index 4.
+
+    **MongoDB collection:** `bienes_generales_computo`
+
+    | Detail | Value |
+    |--------|-------|
+    | Sheet | Index 4 |
+    | Columns | All columns |
+    | Header row | 1 |
+    | Collection | `bienes_generales_computo` |
+
+    All columns present in the sheet are imported. Rows and columns that are entirely empty are dropped before insertion.
+
+    **Request parameter**
+
+    <ParamField body="file" type="UploadFile" required>
+      Excel workbook (`.xlsx`) with the computing equipment sheet at index 4.
+    </ParamField>
+
+    **Response fields**
+
+    <ResponseField name="insertados" type="integer" required>
+      Number of computing equipment documents inserted into `bienes_generales_computo`.
+    </ResponseField>
+
+    **Example**
+
+    ```bash
+    curl -X POST http://localhost:8000/importar/computo \
+      -F "file=@archivo.xlsx"
+    ```
+
+    ```json
+    {"insertados": 67}
+    ```
+
+  </Accordion>
+
+  <Accordion title="POST /importar/vehicular — Vehicle fleet">
+
+    Imports vehicle fleet records from sheet index 5.
+
+    **MongoDB collection:** `bienes_generales_parque_vehicular`
+
+    | Detail | Value |
+    |--------|-------|
+    | Sheet | Index 5 |
+    | Columns | All columns |
+    | Header row | 3 |
+    | Collection | `bienes_generales_parque_vehicular` |
+
+    All columns present in the sheet are imported. Rows and columns that are entirely empty are dropped before insertion.
+
+    **Request parameter**
+
+    <ParamField body="file" type="UploadFile" required>
+      Excel workbook (`.xlsx`) with the vehicle fleet sheet at index 5.
+    </ParamField>
+
+    **Response fields**
+
+    <ResponseField name="insertados" type="integer" required>
+      Number of vehicle documents inserted into `bienes_generales_parque_vehicular`.
+    </ResponseField>
+
+    **Example**
+
+    ```bash
+    curl -X POST http://localhost:8000/importar/vehicular \
+      -F "file=@archivo.xlsx"
+    ```
+
+    ```json
+    {"insertados": 23}
+    ```
+
+  </Accordion>
+
+  <Accordion title="POST /importar/control — Control assets">
+
+    Imports control assets (bienes de control) from the sheet named `BIENES MENORES`.
+
+    **MongoDB collection:** `bienes_control`
+
+    | Detail | Value |
+    |--------|-------|
+    | Sheet | Named `"BIENES MENORES"` |
+    | Columns | All columns |
+    | Header row | 1 |
+    | Collection | `bienes_control` |
+
+    Every cell value is converted to a string before insertion. This preserves leading zeros, mixed-type columns, and other formatting that would otherwise be lost during type inference. Column names are stripped of surrounding whitespace.
+
+    **Request parameter**
+
+    <ParamField body="file" type="UploadFile" required>
+      Excel workbook (`.xlsx`) containing a sheet named exactly `BIENES MENORES`.
+    </ParamField>
+
+    **Response fields**
+
+    <ResponseField name="insertados" type="integer" required>
+      Number of control asset documents inserted into `bienes_control`.
+    </ResponseField>
+
+    **Example**
+
+    ```bash
+    curl -X POST http://localhost:8000/importar/control \
+      -F "file=@archivo.xlsx"
+    ```
+
+    ```json
+    {"insertados": 128}
+    ```
+
+  </Accordion>
+
+</AccordionGroup>

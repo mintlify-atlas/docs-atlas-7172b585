@@ -1,0 +1,83 @@
+---
+title: "Using the auto-import endpoint to detect file type"
+description: "How /importar/auto reads sheet names to detect control vs. general asset files and route to the correct importer — with response shapes and failure behaviour."
+---
+
+The `/importar/auto` endpoint is the recommended way to import asset data. Instead of choosing an endpoint per category, you upload the workbook once and the service inspects the sheet names to decide which importer to run. This works because the two workbook formats the service handles have a clear structural difference: control asset files contain a sheet named `BIENES MENORES`, while general asset files do not.
+
+<Tip>
+  Use `/importar/auto` as your default import method unless you need precise control over which individual categories are refreshed. The endpoint handles both file types transparently.
+</Tip>
+
+## Detection logic
+
+<Steps>
+  <Step title="Read the workbook's sheet names">
+    The service calls `obtener_hojas(path)`, which opens the uploaded file with `pandas.ExcelFile` and returns the list of sheet names in order.
+  </Step>
+  <Step title="Check for BIENES MENORES">
+    The sheet name list is searched for the exact string `"BIENES MENORES"`. If it is present, the file is classified as a **control** workbook and only the control importer runs.
+  </Step>
+  <Step title="Run the appropriate importer">
+    - **Control file** → runs `cargar_control`, writes to `bienes_control`.
+    - **General file** → runs all six importers in sequence: catalogo, balistico, inmuebles, muebles, computo, vehicular.
+  </Step>
+</Steps>
+
+## Uploading a file
+
+Send a `multipart/form-data` POST request with the workbook attached as the `file` field.
+
+```bash
+curl -X POST http://localhost:8000/importar/auto \
+  -F "file=@inventario.xlsx"
+```
+
+## Response shapes
+
+The response always includes a `"tipo"` field indicating which path was taken, followed by one result object per importer that ran.
+
+**Control file response:**
+
+```json
+{
+  "tipo": "control",
+  "control": { "insertados": 128 }
+}
+```
+
+**General file response:**
+
+```json
+{
+  "tipo": "generales",
+  "catalogo":  { "insertados": 42 },
+  "balistico": { "insertados": 15 },
+  "inmuebles": { "insertados": 8 },
+  "muebles":   { "insertados": 201 },
+  "computo":   { "insertados": 67 },
+  "vehicular": { "insertados": 23 }
+}
+```
+
+Each `insertados` value is the count of documents written to MongoDB after the collection was dropped and repopulated.
+
+<Info>
+  If any single category fails during a general import, the endpoint raises the exception immediately and the request fails. Categories that ran successfully before the failure have already been committed to MongoDB — their collections have been dropped and reloaded. Categories that had not yet started are left unchanged from before the upload.
+</Info>
+
+## Individual category endpoints
+
+If you need to refresh only one category, each importer also has its own dedicated endpoint under the same `/importar` prefix:
+
+| Endpoint | Importer |
+|---|---|
+| `POST /importar/catalogo` | Catalogo only |
+| `POST /importar/balistico` | Equipo Balistico only |
+| `POST /importar/inmuebles` | Inmuebles only |
+| `POST /importar/muebles` | Muebles only |
+| `POST /importar/computo` | Computo only |
+| `POST /importar/vehicular` | Parque Vehicular only |
+| `POST /importar/control` | Bienes de Control only |
+
+All individual endpoints accept the same `file` field and return `{"insertados": N}`.
